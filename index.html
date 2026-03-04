@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>MINDGOAL IA</title>
+  <style>
+    :root { --primary: #00ff88; --bg: #050505; --sidebar: #111; }
+    body { font-family: 'Segoe UI', sans-serif; background: var(--bg); color: white; margin: 0; display: flex; height: 100vh; overflow: hidden; }
+    #login-overlay { position: fixed; inset: 0; background: var(--bg); z-index: 9999; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+    .login-box { background: #111; padding: 40px; border-radius: 20px; border: 1px solid var(--primary); text-align: center; box-shadow: 0 0 30px rgba(0, 255, 136, 0.2); }
+    .btn-google { background: white; color: #444; border: none; padding: 12px 20px; border-radius: 10px; font-weight: bold; cursor: pointer; display: flex; align-items: center; gap: 10px; margin: 0 auto; }
+    #sidebar { width: 280px; background: var(--sidebar); border-right: 1px solid #333; display: flex; flex-direction: column; padding: 20px; }
+    main { flex: 1; display: flex; flex-direction: column; }
+    .section { display: none; flex: 1; padding: 20px; overflow-y: auto; }
+    .active-section { display: flex; flex-direction: column; }
+    #chat-window { flex: 1; display: flex; flex-direction: column; gap: 15px; overflow-y: auto; margin-bottom: 10px; }
+    .msg { max-width: 75%; padding: 12px; border-radius: 12px; font-size: 14px; }
+    .user { align-self: flex-end; background: var(--primary); color: black; }
+    .ai { align-self: flex-start; background: #222; border: 1px solid #444; }
+    .input-area { padding: 15px; display: flex; gap: 10px; background: #0a0a0a; }
+    input { flex: 1; background: #1a1a1a; border: 1px solid #444; color: white; padding: 12px; border-radius: 10px; }
+    .btn-main { background: var(--primary); border: none; padding: 10px 20px; border-radius: 10px; font-weight: bold; cursor: pointer; }
+    .hidden { display: none !important; }
+    .obj-item { background: #1a1a1a; padding: 10px; border-radius: 8px; margin-bottom: 5px; display: flex; justify-content: space-between; border-left: 3px solid var(--primary); }
+  </style>
+</head>
+<body>
+
+<div id="login-overlay">
+  <div class="login-box">
+    <h1 style="color: var(--primary)">MINDGOAL IA</h1>
+    <p>Hola Nahuel, conectate para empezar.</p>
+    <button class="btn-google" id="loginBtn">
+      <img src="https://www.gstatic.com/firebasejs/ui/2.0.0/images/auth/google.svg" width="20">
+      Entrar con Google
+    </button>
+  </div>
+</div>
+
+<div id="sidebar">
+  <h2 id="display-user" style="color: var(--primary)">Cargando...</h2>
+  <div class="sidebar-section">
+    <h4>🎯 MIS OBJETIVOS</h4>
+    <div id="objectives-list"></div>
+    <input type="text" id="newObj" placeholder="Nueva meta..." style="width: 80%; margin-top: 10px;">
+    <button onclick="addObjective()" class="btn-main" style="margin-top: 5px;">+</button>
+  </div>
+  <p id="logout" style="color: #ff4444; cursor: pointer; margin-top: auto; font-size: 12px;">Cerrar Sesión</p>
+</div>
+
+<main>
+  <div id="chat" class="section active-section">
+    <div id="chat-window"></div>
+    <div class="input-area">
+      <input type="text" id="userInput" placeholder="Escribí aquí..." onkeypress="if(event.key==='Enter') sendMessage()">
+      <button class="btn-main" onclick="sendMessage()">ENVIAR</button>
+    </div>
+  </div>
+</main>
+
+<script type="module">
+  import { initializeApp } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-app.js";
+  import { getAuth, signInWithPopup, GoogleAuthProvider, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-auth.js";
+
+  const firebaseConfig = {
+    apiKey: "AIzaSyB13JffiyZ5XdkCKsYHDPiXYqsX_DPc864",
+    authDomain: "mindgoal-ia.firebaseapp.com",
+    projectId: "mindgoal-ia",
+    storageBucket: "mindgoal-ia.firebasestorage.app",
+    messagingSenderId: "28181908847",
+    appId: "1:28181908847:web:86c8c43937143910e76c9a"
+  };
+
+  const app = initializeApp(firebaseConfig);
+  const auth = getAuth(app);
+  const provider = new GoogleAuthProvider();
+
+  // Login
+  document.getElementById('loginBtn').onclick = () => {
+    signInWithPopup(auth, provider).catch(err => alert("Error: " + err.message));
+  };
+
+  // Logout
+  document.getElementById('logout').onclick = () => signOut(auth);
+
+  // Estado del usuario
+  onAuthStateChanged(auth, (user) => {
+    if (user) {
+      document.getElementById('login-overlay').classList.add('hidden');
+      document.getElementById('display-user').innerText = user.displayName;
+      document.getElementById('chat-window').innerHTML = `<div class="msg ai">¡Hola ${user.displayName}! ¿Listo para entrenar tus hábitos?</div>`;
+    } else {
+      document.getElementById('login-overlay').classList.remove('hidden');
+    }
+  });
+
+  // Objetivos locales
+  window.addObjective = () => {
+    const val = document.getElementById('newObj').value;
+    if(!val) return;
+    let objs = JSON.parse(localStorage.getItem('objs') || '[]');
+    objs.push(val);
+    localStorage.setItem('objs', JSON.stringify(objs));
+    document.getElementById('newObj').value = "";
+    renderObjs();
+  };
+
+  window.renderObjs = () => {
+    let objs = JSON.parse(localStorage.getItem('objs') || '[]');
+    document.getElementById('objectives-list').innerHTML = objs.map(o => `<div class="obj-item">${o}</div>`).join('');
+  };
+
+  window.sendMessage = () => {
+    const input = document.getElementById('userInput');
+    if(!input.value) return;
+    const win = document.getElementById('chat-window');
+    win.innerHTML += `<div class="msg user">${input.value}</div>`;
+    setTimeout(() => {
+      win.innerHTML += `<div class="msg ai">Entendido Nahuel, la disciplina es el camino.</div>`;
+      win.scrollTop = win.scrollHeight;
+    }, 600);
+    input.value = "";
+  };
+
+  renderObjs();
+</script>
+</body>
+</html>
